@@ -268,7 +268,7 @@ b.addEventListener('click',function(){
  var rq=d.requestFullscreen||d.webkitRequestFullscreen;
  if(isFs()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
  if(rq){var p=rq.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){tip('Full screen is blocked here. Browser menu &rarr; <b>Add to Home screen</b> / <b>Install app</b>, then open from the icon.')});
-  try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(function(){})}catch(e){}}
+  try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}}
  else tip('iPhone par: <b>Share</b> button &rarr; <b>Add to Home Screen</b>. Phir icon se kholo, address bar nahi dikhega.');
 });
 document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);sync();
@@ -1728,6 +1728,138 @@ if(typeof tsTests==='function'){var _o=tsTests;tsTests=function(){return (signed
 document.addEventListener('click',function(ev){
  var b=ev.target.closest&&ev.target.closest('[data-drv]');if(!b)return;
  ev.preventDefault();if(!signedIn())return;run(b.dataset.drv==='force')});
+
+/* ---- DRIVE-POPUP v2: quizzes + bhajans, ZIP browsing, imported state ---- */
+var P=null,M='quiz',FM={},BFOLDER='1A0_iIbTJ1XHE11MWwWZiI8y_MH4FIY0V';
+(function(){var c=document.createElement('style');c.textContent=`
+#drvPop{position:fixed;inset:0;z-index:99999;background:rgba(10,15,40,.5);display:flex;align-items:flex-end;justify-content:center}
+#drvPop .sh{background:#f3f5fb;color:#1c1d3a;width:100%;max-width:560px;height:92vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+#drvPop .hd2{display:flex;align-items:center;gap:8px;padding:14px 16px;background:#fff;border-bottom:1px solid #e4e7f2}
+#drvPop .hd2 b{flex:1;font-size:17px}
+#drvPop .x{border:0;background:#eef0f8;border-radius:50%;width:34px;height:34px;font-size:20px;color:#333}
+#drvPop .bd{flex:1;overflow:auto;padding:12px 14px}
+#drvPop .ft{padding:10px 14px;background:#fff;border-top:1px solid #e4e7f2;display:flex;gap:8px;align-items:center}
+#drvPop .ft span{flex:1;font-size:13px;color:#555}
+#drvPop .pb{border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:15px;background:#13b8e6;color:#fff}
+#drvPop .pb:disabled{opacity:.4}
+#drvPop .gb{border:1px solid #c9cde0;background:#fff;color:#1c1d3a;border-radius:10px;padding:11px 14px;font-weight:600;font-size:14px}
+#drvPop .cr{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;margin-bottom:10px;color:#5b6180}
+#drvPop .cr a{color:#5b3fd6;font-weight:600}
+#drvPop .fc{background:linear-gradient(135deg,#e9e2ff,#f7f4ff);border:1px solid #d9cffa;border-radius:14px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+#drvPop .fi{width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+#drvPop .tt{font-weight:700;font-size:15px}
+#drvPop .mt{font-size:12.5px;color:#666b88;margin-top:3px}
+#drvPop .qc{background:#fff;border:1.5px solid #e4e7f2;border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+#drvPop .qc.on{border-color:#13b8e6;background:#effaff}
+#drvPop .ck{width:22px;height:22px;border-radius:6px;border:2px solid #b8bdd6;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+#drvPop .qc.on .ck{background:#13b8e6;border-color:#13b8e6}
+#drvPop .dn{opacity:.6;background:#f1f2f7}
+#drvPop .dn.on{opacity:1}
+#drvPop .tg{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;background:#eceffa;color:#4a5072}
+#drvPop .tg.g{background:#dff7ea;color:#14804a}
+#drvPop .tg.b{background:#e3ecff;color:#2a56c6}
+#drvPop .zb{border:1px solid #c9cde0;background:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:700;color:#5b3fd6;flex:none}
+#drvPop .nt{background:#fff6dd;border:1px solid #f0dca0;color:#7a5b00;border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:10px}
+#drvPop select{width:100%;padding:10px;border:1px solid #c9cde0;border-radius:10px;background:#fff;font-size:14px;margin-top:8px;color:#1c1d3a}
+#drvPop .bar{display:flex;gap:8px;margin-bottom:10px}
+#drvPop .bar button{flex:1}`;document.head.appendChild(c)})();
+function isZip(f){return /\.zip$/i.test(f.name)||/zip/i.test(f.mimeType||'')}
+function isAud(f){return AUD_RX.test(f.name)||/^audio\//i.test(f.mimeType||'')}
+function keep(f){return isZip(f)||(M==='quiz'?/\.html?$/i.test(f.name)||/text\/html/i.test(f.mimeType||''):isAud(f))}
+function sigOf(f){return f._sig||f.md5Checksum||f.modifiedTime||'1'}
+function st(f){var v=seen[f.id];return!v?0:v===sigOf(f)?2:1}
+function nat(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})}
+async function tree(fid,name,depth,path){var fs=await listFolder(fid),n={id:fid,name:name,folders:[],files:[]};
+ fs.sort(nat);
+ for(var i=0;i<fs.length;i++){var f=fs[i];
+  if(f.mimeType==='application/vnd.google-apps.folder'){if(depth<3)n.folders.push(await tree(f.id,f.name,depth+1,path.concat([f.name])))}
+  else if(keep(f)){f._p=path;FM[f.id]=f;n.files.push(f)}}
+ return n}
+function cur(){return P.stack[P.stack.length-1]}
+function cnt(n){return n.files.length+n.folders.reduce(function(a,f){return a+cnt(f)},0)}
+function all(n){var a=n.files.slice();n.folders.forEach(function(f){a=a.concat(all(f))});return a}
+function un(c){return M==='quiz'?(c==1?'quiz':'quizzes'):(c==1?'song':'songs')}
+function kb(s){s=+s||0;return s>1048576?(s/1048576).toFixed(1)+' MB':Math.max(1,Math.round(s/1024))+' KB'}
+function nm(f){return f.name.replace(/\.[^.]+$/,'')}
+function subj(){var C=tsCats(),a=C.c.map(function(c){return{k:c.k,n:c.n}});a.push({k:'',n:'Other tests'});return a}
+function guess(f){var L=subj(),p=f._p||[],i,j;for(j=p.length-1;j>=0;j--){var q=p[j].toLowerCase().trim();for(i=0;i<L.length;i++)if(L[i].n.toLowerCase().trim()===q)return L[i].k}
+ for(i=0;i<L.length;i++)if(S.tscat&&L[i].k===S.tscat)return S.tscat;return ''}
+function b1(){var n=cur(),h=P.note?'<div class="nt">'+e2(P.note)+'</div>':'';P.note='';
+ h+='<div class="cr">'+P.stack.map(function(x,i){var l=e2(x.name);return i<P.stack.length-1?'<a data-dp="crumb" data-i="'+i+'">'+l+'</a> ›':'<b>'+l+'</b>'}).join(' ')+'</div>';
+ var tot=all(n),nw=tot.filter(function(f){return st(f)!==2});
+ if(!tot.length)return h+'<div class="mt">This folder has no '+un(2)+'.</div>';
+ h+='<div class="bar"><button class="gb" data-dp="all">Select all new ('+nw.length+')</button><button class="gb" data-dp="none">Clear</button></div>';
+ n.folders.forEach(function(f,i){var c=cnt(f),k=all(f).filter(function(x){return st(x)!==2}).length;
+  h+='<div class="fc'+(c&&!k?' dn':'')+'" data-dp="open" data-i="'+i+'"><div class="fi">📁</div><div style="flex:1;min-width:0"><div class="tt" style="word-break:break-word">'+e2(f.name)+'</div><div class="mt">'+c+' '+un(c)+' · '+(k?k+' new':'✓ All imported')+(f.folders.length?' · '+f.folders.length+' folder'+(f.folders.length==1?'':'s'):'')+'</div></div><span style="font-size:22px;color:#5b3fd6">›</span></div>'});
+ n.files.forEach(function(f){var on=!!P.sel[f.id],s=st(f),z=isZip(f)&&!f._inzip;
+  h+='<div class="qc'+(on?' on':'')+(s===2?' dn':'')+'" data-dp="tog" data-id="'+e2(f.id)+'"><div class="ck">'+(on?'✓':'')+'</div><div style="flex:1;min-width:0"><div class="tt" style="word-break:break-word">'+e2(nm(f))+'</div><div class="mt"><span class="tg">'+(z?'ZIP':M==='quiz'?'HTML':(f.name.split('.').pop()||'AUDIO').toUpperCase())+'</span>'+(f.size?'<span class="tg">'+kb(f.size)+'</span>':'')+(s===2?'<span class="tg g">✓ Already imported</span>':s===1?'<span class="tg b">Updated</span>':'')+'</div></div>'+(z?'<button class="zb" data-dp="zip" data-id="'+e2(f.id)+'">View files ›</button>':'')+'</div>'});
+ return h}
+function b2(){var L=subj(),ks=Object.keys(P.sel);
+ var opts=function(v){return L.map(function(s){return'<option value="'+e2(s.k)+'"'+(s.k===v?' selected':'')+'>'+e2(s.n)+'</option>'}).join('')};
+ var h='<div class="tt">Choose a subject for each quiz</div><div class="mt" style="margin-bottom:10px">Pick from your existing subjects.</div><div class="qc" style="display:block"><div class="mt" style="margin:0">Use the same subject for all</div><select data-dsel="all"><option value="__">Choose subject</option>'+opts('__none')+'</select></div>';
+ ks.forEach(function(k,i){var it=P.sel[k];h+='<div class="qc" style="display:block"><div class="tt" style="word-break:break-word">'+e2(nm(it.f))+'</div>'+(it.f._p&&it.f._p.length?'<div class="mt">📁 '+e2(it.f._p.join(' / '))+'</div>':'')+'<select data-dsel="'+i+'">'+opts(it.cat)+'</select></div>'});
+ return h}
+function b3(){var r=P.r,h='<div class="tt">'+(P.done?'Import complete':'Importing '+Math.min(r.i+1,r.n)+' of '+r.n+'…')+'</div>';
+ if(!P.done)return h+'<div class="mt" style="margin-top:6px;word-break:break-word">'+e2(P.curName||'')+'</div>';
+ h+='<div class="qc on" style="margin-top:10px"><div class="tt">'+r.ok+' '+(M==='quiz'?'file':'item')+(r.ok==1?'':'s')+' imported</div></div>';
+ if(r.bad.length)h+='<div class="qc" style="display:block"><div class="tt" style="color:#c0392b">Could not import ('+r.bad.length+')</div><div class="mt" style="word-break:break-word">'+e2(r.bad.join(', '))+'</div><div class="mt">'+(M==='quiz'?'No questions were found in these files. Questions, options and answers must be plain text inside the file.':'No playable audio was found in these files.')+'</div></div>';
+ return h}
+function draw(){var d=document.getElementById('drvPop');if(!d||!P)return;var bd=d.querySelector('.bd'),ft=d.querySelector('.ft'),n=Object.keys(P.sel).length,top=bd.scrollTop;
+ if(P.err){bd.innerHTML='<div class="mt" style="color:#c0392b">'+e2(P.err)+'</div>';ft.innerHTML='<span></span><button class="pb" data-dp="close">Close</button>';return}
+ if(P.loading){bd.innerHTML='<div class="mt">'+e2(P.lmsg||'Loading…')+'</div>';ft.innerHTML='';return}
+ if(P.step===1){bd.innerHTML=b1();ft.innerHTML='<span>'+n+' selected</span><button class="pb" data-dp="'+(M==='quiz'?'next':'go')+'"'+(n?'':' disabled')+'>'+(M==='quiz'?'Next':'Import '+n)+'</button>'}
+ else if(P.step===2){bd.innerHTML=b2();ft.innerHTML='<button class="gb" data-dp="prev">Back</button><span></span><button class="pb" data-dp="go">Import '+n+'</button>'}
+ else{bd.innerHTML=b3();ft.innerHTML=P.done?'<span></span><button class="pb" data-dp="close">Done</button>':'<span>Please wait…</span>'}
+ bd.scrollTop=P.step===1?top:0}
+async function openPicker(m){if(!signedIn())return;M=m==='bhajan'?'bhajan':'quiz';FM={};var old=document.getElementById('drvPop');if(old)old.remove();
+ var d=document.createElement('div');d.id='drvPop';d.innerHTML='<div class="sh"><div class="hd2"><b>'+(M==='quiz'?'Import quizzes from Drive':'Import bhajans from Drive')+'</b><button class="x" data-dp="close" aria-label="Close">×</button></div><div class="bd"></div><div class="ft"></div></div>';document.body.appendChild(d);
+ P={step:1,loading:true,lmsg:'Opening your Drive folder…',stack:[],sel:{}};draw();
+ try{var root=await tree(M==='quiz'?DFOLDER:BFOLDER,M==='quiz'?'Quizzes':'Bhajans',0,[]);P.stack=[root];P.loading=false;
+  if(!all(root).length)P.err='No '+(M==='quiz'?'quiz files (.html or .zip)':'audio or .zip files')+' were found. Make sure the folder is shared as "Anyone with the link: Viewer".'}
+ catch(x){var q=String(x&&x.message||x);P.loading=false;P.err=/Failed to fetch|NetworkError/i.test(q)?'No internet connection, or Google Drive could not be reached.':'Drive error: '+q}
+ draw()}
+async function openZip(f){P.loading=true;P.lmsg='Opening '+f.name+'…';draw();
+ try{if(!f._node){var blob=await download(f),zn=nm(f),en=[];
+   if(M==='quiz'){var zf=new File([blob],f.name,{type:'application/zip'}),ls=await zipList(zf);
+    ls.filter(function(e){return!/\/$/.test(e.name)&&!/(^|\/)(__MACOSX|\.)/.test(e.name)&&/\.(html?|js|json|txt)$/i.test(e.name)}).forEach(function(e){en.push({id:f.id+'::'+e.name,name:e.name.split('/').pop(),size:e.us,_e:e,_zf:zf})})}
+   else{if(typeof JSZip==='undefined')throw new Error('ZIP support could not load. Check your internet connection.');
+    var z=await JSZip.loadAsync(blob);Object.keys(z.files).forEach(function(k){var b=k.split('/').pop();if(!z.files[k].dir&&AUD_RX.test(b)&&k.indexOf('__MACOSX')<0&&b[0]!=='.')en.push({id:f.id+'::'+k,name:b,size:0,_k:k,_z:z})})}
+   en.sort(nat);en.forEach(function(x){x._p=(f._p||[]).concat([zn]);x._sig=sigOf(f);x._inzip=1;FM[x.id]=x});
+   f._node={id:f.id,name:zn,folders:[],files:en}}
+  if(f._node.files.length)P.stack.push(f._node);else P.note='No '+(M==='quiz'?'quiz files':'audio files')+' were found inside this ZIP.'}
+ catch(x){P.note='Could not open this ZIP: '+String(x&&x.message||x)}
+ P.loading=false;draw()}
+async function doImport(){var items=Object.keys(P.sel).map(function(k){return P.sel[k]});P.step=3;P.busy=true;P.done=false;P.r={i:0,ok:0,bad:[],n:items.length};draw();
+ for(var i=0;i<items.length;i++){var it=items[i],f=it.f;P.r.i=i;P.curName=f.name;draw();
+  try{var file;
+   if(f._e){file=new File([await zipRead(f._zf,f._e)],f.name,{type:'text/html'})}
+   else if(f._k){var ab=await f._z.files[f._k].async('arraybuffer'),ex=f.name.split('.').pop().toLowerCase();file=new File([ab],f.name,{type:AUD_T[ex]||'audio/mpeg'})}
+   else{var blob=await download(f);file=new File([blob],f.name,{type:blob.type||(isZip(f)?'application/zip':M==='quiz'?'text/html':'audio/mpeg')})}
+   var cn=function(){return M==='quiz'?S.ts.tests.length:BH.list.length},before=cn();
+   if(M==='quiz'){S.tscat=it.cat;await tsFiles([file])}else await mpAddFiles([file]);
+   if(cn()>before){seen[f.id]=sigOf(f);P.r.ok++}else P.r.bad.push(f.name)}
+  catch(x){P.r.bad.push(f.name)}}
+ saveSeen();if(M==='quiz'){try{save()}catch(x){}}try{render()}catch(x){}
+ P.busy=false;P.done=true;draw()}
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-dp]');if(!b||!P)return;
+ var a=b.dataset.dp,n=P.stack.length?cur():null;
+ if(a==='close'){if(P.busy)return;var d=document.getElementById('drvPop');if(d)d.remove();P=null;return}
+ if(a==='open')P.stack.push(n.folders[+b.dataset.i]);
+ else if(a==='crumb')P.stack=P.stack.slice(0,+b.dataset.i+1);
+ else if(a==='tog'){var f=FM[b.dataset.id];if(P.sel[f.id])delete P.sel[f.id];else P.sel[f.id]={f:f,cat:guess(f)}}
+ else if(a==='zip'){openZip(FM[b.dataset.id]);return}
+ else if(a==='all')all(n).forEach(function(f){if(st(f)!==2&&!P.sel[f.id])P.sel[f.id]={f:f,cat:guess(f)}});
+ else if(a==='none')all(n).forEach(function(f){delete P.sel[f.id]});
+ else if(a==='next'){if(Object.keys(P.sel).length)P.step=2}
+ else if(a==='prev')P.step=1;
+ else if(a==='go'){if(Object.keys(P.sel).length)doImport();return}
+ draw()});
+document.addEventListener('change',function(ev){var s=ev.target;if(!P||!s.dataset||s.dataset.dsel===undefined)return;var ks=Object.keys(P.sel);
+ if(s.dataset.dsel==='all'){if(s.value==='__')return;ks.forEach(function(k){P.sel[k].cat=s.value})}else P.sel[ks[+s.dataset.dsel]].cat=s.value;draw()});
+box=function(){return '<div class="card" style="margin-bottom:10px"><b>Google Drive folder</b><div class="note" style="margin-top:4px">Open your Drive folder, pick the quizzes you want, choose a subject for each one, and import them.</div><div class="row" style="margin-top:8px"><button data-drv2="quiz" style="flex:1">☁ Import quizzes from Drive</button></div></div>'};
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-drv2]');if(!b)return;ev.preventDefault();openPicker(b.dataset.drv2)});
+var _bv=bhView;bhView=function(){var h=_bv.apply(this,arguments);if(!signedIn())return h;var c='<div class="card" style="margin-bottom:12px"><b>Google Drive</b><div class="note" style="margin-top:4px">Pick songs or ZIP files from your Drive folder and add them to My bhajans.</div><div class="row" style="margin-top:8px"><button data-drv2="bhajan" style="flex:1">☁ Import bhajans from Drive</button></div></div>',i=h.indexOf('<h2>My bhajans</h2>');return i<0?h+c:h.slice(0,i)+c+h.slice(i)};
+
 })();
 </script>
 
@@ -1806,6 +1938,122 @@ document.addEventListener('click',function(ev){
   try{await navigator.clipboard.writeText(HOWTO);if(m)m.textContent='Copied.'}
   catch(e){if(ta){ta.focus();ta.select()}if(m)m.textContent='Text is selected. Please copy it.'}
  })()});
+})();
+</script>
+
+<script>
+/* ===== BHAJAN-PLAYER-UI: dark neon now-playing screen + up-next queue ===== */
+(function(){
+var c=document.createElement('style');c.textContent=`
+.bhp{background:radial-gradient(circle at 50% 0%,#1f7a92 0%,#25214f 46%,#0b0d22 100%);border-radius:26px;padding:16px 18px 20px;color:#fff;margin-bottom:12px}
+.bhpill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:5px 12px;font-size:12px;font-weight:700;letter-spacing:.06em}
+.bhpill i{width:7px;height:7px;border-radius:50%;background:#7fb2ff;display:inline-block}
+.bhart{display:flex;justify-content:center;align-items:center;margin:14px 0 16px}
+.bhcov{position:relative;z-index:2;width:150px;height:150px;border-radius:18px;overflow:hidden;border:2px solid rgba(255,255,255,.35);box-shadow:0 10px 30px rgba(0,0,0,.55);background:linear-gradient(135deg,#6a5cff,#2fd3e6);flex:none}
+.bhcov img{width:100%;height:100%;object-fit:cover;display:block}
+.bhvin{width:150px;height:150px;border-radius:50%;margin-left:-60px;flex:none;background:radial-gradient(circle,#777 0 5%,#161616 6% 30%,#2c2c2c 31% 33%,#0d0d0d 34% 62%,#242424 63% 65%,#0a0a0a 66%);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.bhvin.sp{animation:bhs 6s linear infinite}
+@keyframes bhs{to{transform:rotate(360deg)}}
+.bhti{font-size:21px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.bhsb{font-size:13.5px;color:#b4bddf;margin:2px 0 14px}
+.bhp input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:linear-gradient(90deg,#2fe0ee 0,#b36bff var(--p,0%),rgba(255,255,255,.2) var(--p,0%));outline:0;margin:6px 0}
+.bhp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #b9a4ff;box-shadow:0 0 10px #8fe}
+.bhp input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #b9a4ff}
+.bht{display:flex;justify-content:space-between;font-size:12px;color:#aab3d6}
+.bhc{display:flex;justify-content:space-between;align-items:center;margin:12px 0 10px}
+.bhp .mpi{width:46px;height:46px;background:transparent;border:0;color:#e8ecff;box-shadow:none}
+.bhp .mpi.on{color:#2fe0ee}
+.bhp .mpi.big{width:78px;height:78px;border-radius:50%;border:3px solid #7fe7f2;background:rgba(255,255,255,.07);box-shadow:0 0 22px rgba(120,200,255,.55),inset 0 0 14px rgba(190,120,255,.45);color:#fff}
+.bho{display:flex;align-items:center;gap:12px;margin-top:6px}
+.bho .bhg{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:7px 12px;font-weight:700;font-size:13px;flex:none}
+.bho input{flex:1}
+.bqw{background:linear-gradient(180deg,#14183a,#0c0f26);border-radius:22px;padding:14px;margin:12px 0}
+.bqh{display:flex;align-items:center;margin-bottom:10px}
+.bqt{background:rgba(255,255,255,.1);border-radius:10px;padding:5px 12px;font-size:12.5px;font-weight:800;letter-spacing:.05em;color:#dfe6ff}
+.bqw .note{color:#aab3d6}
+.bqw .trk{display:flex;align-items:center;background:rgba(255,255,255,.05);border:1.5px solid transparent;border-radius:14px;margin-bottom:8px}
+.bqw .trk.cur{border-color:#4fd8e8;background:rgba(80,200,230,.13)}
+.bqw .pk{flex:1;display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:12px;color:#fff;text-align:left;min-width:0}
+.bqw .no{color:#8d96bd;min-width:22px}
+.bqw .nm{font-weight:700;flex:1;overflow-wrap:anywhere;color:#fff}
+.bqw .du{background:rgba(255,255,255,.1);color:#cfd6f3;border-radius:8px;padding:2px 8px;font-size:12px}
+.bqw .xx{background:transparent;border:0;color:#9aa3c8;padding:10px}`;
+document.head.appendChild(c);
+function fill(){var s=document.getElementById('mps');if(s){var m=+s.max||100;s.style.setProperty('--p',(100*(+s.value||0)/m)+'%')}}
+AU.addEventListener('timeupdate',fill);
+document.addEventListener('input',function(e){if(e.target.id==='mps')fill();else if(e.target.id==='mpv')e.target.style.setProperty('--p',(100*(+e.target.value))+'%')});
+var _b=bhView;
+bhView=function(){
+ var h=_b.apply(this,arguments),i0=h.indexOf('<h2>Bhajan</h2>'),i1=h.indexOf('<div class="note" style="margin:8px 2px">Your songs keep playing');
+ if(i0<0||i1<0)return h;
+ var t=mpCur(),pl=!AU.paused&&t,d=AU.duration>0?AU.duration:(t&&t.dur)||0,pc=AU.duration>0?100*AU.currentTime/AU.duration:0;
+ var pp='<div class="bhp"><span class="bhpill"><i></i>'+(t?(pl?'NOW PLAYING':'PAUSED'):'BHAJAN PLAYER')+'</span>'
+ +'<div class="bhart"><div class="bhcov"><img src="'+LOGO+'" alt=""></div><div class="bhvin'+(pl?' sp':'')+'"></div></div>'
+ +'<div class="bhti">'+(t?esc(t.name):'Pick a bhajan to start')+'</div><div class="bhsb">'+(t?(pl?'Playing':'Paused'):'Add or import songs below')+' · Bhajan</div>'
+ +'<input class="mpr" id="mps" type="range" min="0" max="'+(d||100)+'" step="0.1" value="'+(AU.currentTime||0)+'" style="--p:'+pc+'%" aria-label="Seek"'+(t?'':' disabled')+'><div class="bht"><span id="mpa">'+mpT(AU.currentTime)+'</span><span id="mpb">'+mpT(d)+'</span></div>'
+ +'<div class="bhc"><button class="mpi'+(BH.shuf?' on':'')+'" data-mp="shuf" aria-label="Shuffle" aria-pressed="'+BH.shuf+'">'+IC.shuf+'</button><button class="mpi" data-mp="prev" aria-label="Previous">'+IC.prev+'</button><button class="mpi big" data-mp="toggle" aria-label="'+(pl?'Pause':'Play')+'">'+(pl?IC.pause:IC.play)+'</button><button class="mpi" data-mp="next" aria-label="Next">'+IC.next+'</button><button class="mpi'+(BH.rep!=='off'?' on':'')+'" data-mp="rep" aria-label="Repeat: '+BH.rep+'" style="position:relative">'+IC.rep+(BH.rep==='one'?'<b style="position:absolute;font-size:10px;top:17px;left:0;right:0;text-align:center">1</b>':'')+'</button></div>'
+ +'<div class="bho"><button class="bhg" data-mp="spd" aria-label="Playback speed">'+BH.spd+'x</button><input class="mpr" id="mpv" type="range" min="0" max="1" step="0.05" value="'+BH.vol+'" style="--p:'+(BH.vol*100)+'%" aria-label="Volume"></div></div>';
+ h=h.slice(0,i0)+pp+h.slice(i1);
+ var n=BH.list.filter(function(x){return x.user}).length,hd='<div class="bqw"><div class="bqh"><span class="bqt">● UP NEXT ('+n+')</span></div>';
+ if(h.indexOf('<h2>My bhajans</h2>')<0)return h;
+ h=h.replace('<h2>My bhajans</h2>',hd);
+ var bk='<div class="row"><button class="ghost" data-act="back">Back</button></div>',j=h.lastIndexOf(bk);
+ return j<0?h+'</div>':h.slice(0,j)+'</div>'+h.slice(j)};
+})();
+</script>
+
+<script>
+/* ===== ORIENTATION-BOTH: portrait + landscape layouts, no rotation lock ===== */
+(function(){
+var c=document.createElement('style');c.textContent=`
+@media (orientation:landscape){
+ #app{max-width:840px;padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px))}
+ #mp .in{max-width:840px;padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+ #drvPop .sh{max-width:720px}
+}
+@media (orientation:landscape) and (min-width:720px){
+ html[data-v="bhajan"] #app{max-width:1040px;display:grid;grid-template-columns:minmax(300px,1fr) 1fr;column-gap:18px;align-items:start}
+ html[data-v="bhajan"] #app>*{grid-column:2}
+ html[data-v="bhajan"] #app>.hd{grid-column:1/-1}
+ html[data-v="bhajan"] #app>.bhp{grid-column:1;grid-row:2/span 20;position:sticky;top:12px}
+ html[data-v="bhajan"] #mp .in{max-width:1040px}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #app{padding-top:8px}
+ .bhart{margin:8px 0}.bhcov,.bhvin{width:96px;height:96px}.bhvin{margin-left:-38px}
+ .bhp{padding:12px 14px 14px}.bhti{font-size:18px}.bhp .mpi.big{width:62px;height:62px}.bhc{margin:8px 0 6px}
+}`;
+document.head.appendChild(c);
+try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
+function mark(){document.documentElement.dataset.v=(window.S&&S.view)||''}
+var _r=render;render=function(){_r.apply(this,arguments);mark()};mark();
+})();
+</script>
+
+<script>
+/* ===== ORIENTATION-SETTING: Auto / Portrait / Landscape lock in Settings ===== */
+(function(){
+var K='sarthi-orient',O={msg:''};
+function get(){try{var v=localStorage.getItem(K);return v==='portrait'||v==='landscape'?v:'auto'}catch(e){return'auto'}}
+function put(v){try{localStorage.setItem(K,v)}catch(e){}}
+async function apply(m,ask){var o=screen.orientation;if(!o||!o.lock)return'unsupported';
+ if(m==='auto'){try{o.unlock()}catch(e){}return'ok'}
+ try{await o.lock(m);return'ok'}catch(e){
+  if(ask){try{var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen){await d.requestFullscreen({navigationUI:'hide'});await o.lock(m);return'ok'}}catch(e2){}}
+  return'fail'}}
+var _s=window.SETV;
+window.SETV=function(){
+ var h=_s.apply(this,arguments),g=get(),mk='<div class="card" style="margin-bottom:12px"><div class="st-h">'+I('cloud')+'Data &amp; Backup',i=h.indexOf(mk);
+ var b=function(v,l){return'<button class="'+(g===v?'on':'')+'" data-ori="'+v+'">'+l+'</button>'};
+ var c='<div class="card" style="margin-bottom:12px"><div class="st-h">Screen orientation</div><div class="tabs">'+b('auto','Auto')+b('portrait','Portrait')+b('landscape','Landscape')+'</div><div class="note" style="margin-top:6px">'+(O.msg||'Auto follows your phone\'s auto-rotate setting. Portrait and Landscape keep the screen from rotating.')+'</div></div>';
+ return i<0?h+c:h.slice(0,i)+c+h.slice(i)};
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-ori]');if(!b)return;
+ var v=b.dataset.ori;put(v);
+ apply(v,true).then(function(r){
+  O.msg=v==='auto'?'Rotation now follows your phone\'s auto-rotate setting.':r==='ok'?'Locked to '+v+'.':'This browser did not allow the lock. Install the app to your Home screen, or use the full-screen button, then try again. (iPhone does not support orientation lock.)';
+  try{render()}catch(e){}})});
+document.addEventListener('fullscreenchange',function(){if(document.fullscreenElement&&get()!=='auto')apply(get(),false)});
+if(get()!=='auto')apply(get(),false);
 })();
 </script>
 </body></html>
