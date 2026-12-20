@@ -1471,7 +1471,7 @@ function reqToken(prompt,hint){
    callback:function(r){
     if(r&&r.access_token){
      try{if(google.accounts.oauth2.hasGrantedAllScopes&&!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE_SCOPE)){rej(new Error('scope'));return}}catch(e){}
-     G.tok=r.access_token;G.exp=Date.now()+((+r.expires_in||3600)-90)*1000;res(r.access_token)
+     G.tok=r.access_token;G.exp=Date.now()+((+r.expires_in||3600)-90)*1000;try{localStorage.setItem('sarthi-gd-tok',JSON.stringify({t:G.tok,e:G.exp}))}catch(e){}res(r.access_token)
     }else rej(new Error((r&&r.error)||'auth'))},
    error_callback:function(e){rej(new Error((e&&e.type)||'popup'))}};
   if(hint)cfg.login_hint=hint;
@@ -1481,7 +1481,7 @@ function reqToken(prompt,hint){
 function dfetch(url,o){
  o=o||{};o.headers=Object.assign({Authorization:'Bearer '+G.tok},o.headers||{});o.cache='no-store';
  return fetch(url,o).then(function(r){
-  if(r.status===401){G.tok=null;G.exp=0;throw new Error('401')}
+  if(r.status===401){G.tok=null;G.exp=0;try{localStorage.removeItem('sarthi-gd-tok')}catch(e){}throw new Error('401')}
   if(r.status===403)throw new Error('403');
   if(!r.ok)throw new Error('http'+r.status);
   return r})}
@@ -1599,10 +1599,10 @@ function signOut(){
  if(!confirm('Sign out of Google Drive sync?\n\nYour data stays on this phone. Syncing stops until you sign in again.'))return;
  var f=(M.dirty&&G.tok&&Date.now()<G.exp&&G.reconciled)?flush():Promise.resolve();
  f.catch(function(){}).then(function(){
-  G.tok=null;G.exp=0;G.fid=null;G.cv=null;G.reconciled=false;G.lastSig=null;G.msg='';G.st='off';M.signed=false;sm();ui();chip();toast('Signed out')})}
+  try{localStorage.removeItem('sarthi-gd-tok')}catch(e){}G.tok=null;G.exp=0;G.fid=null;G.cv=null;G.reconciled=false;G.lastSig=null;G.msg='';G.st='off';M.signed=false;sm();ui();chip();toast('Signed out')})}
 function boot(){
  if(!M.signed)return;
- waitHyd().then(function(){return reqToken('none',M.email)}).then(userEmail).then(function(e){if(e!==M.email){G.tok=null;G.exp=0;throw new Error('wrongacct')}return afterAuth()})
+ waitHyd().then(function(){var t=storedTok();if(t)return t;loadGsi().catch(function(){});G.quiet=true;return Promise.reject(new Error('needgesture'))}).then(userEmail).then(function(e){if(e!==M.email){G.tok=null;G.exp=0;throw new Error('wrongacct')}return afterAuth()})
   .catch(function(e){G.st=(String(e&&e.message)==='offline'||!navigator.onLine)?'offline':'reauth'}).then(function(){ui();chip()})}
 
 /* ---------- UI ---------- */
@@ -1622,7 +1622,7 @@ window.__gdMsg=function(){return G.msg?String(G.msg).replace(/[&<>]/g,function(c
 function gdCard(){return '<div class="card" style="margin-bottom:12px"><div class="st-h">'+I('cloud')+'Account &amp; Sync</div><div id="gdBox">'+gdInner(false)+'</div></div>'}
 function ui(){var e=document.getElementById('gdBox');if(e)e.innerHTML=gdInner(!S.p);var gm=document.getElementById('gateMsg');if(gm){gm.textContent=G.msg||'';gm.style.display=G.msg?'block':'none'}var gl=document.getElementById('gateLogin');if(gl){gl.disabled=!!G.busy;gl.textContent=G.busy?'Please wait…':'Sign in with Google'}}
 function chip(){
- var c=document.getElementById('gdChip'),show=!!(M.signed&&G.st==='reauth'&&!G.busy&&window.S&&S.p&&S.view!=='tsrun'&&S.view!=='tsinfo');
+ var c=document.getElementById('gdChip'),show=!!(M.signed&&G.st==='reauth'&&!G.quiet&&!G.busy&&window.S&&S.p&&S.view!=='tsrun'&&S.view!=='tsinfo');
  if(!c){if(!show)return;c=document.createElement('button');c.id='gdChip';c.setAttribute('data-gd','reauth');c.textContent='☁ Tap to reconnect Drive sync';c.style.cssText='position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9998;border-radius:20px;padding:8px 14px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.3)';document.body.appendChild(c)}
  c.style.display=show?'block':'none'}
 
@@ -1651,6 +1651,14 @@ document.addEventListener('visibilitychange',function(){if(document.hidden){clea
 window.addEventListener('pagehide',function(){flush()});
 window.addEventListener('online',function(){if(!M.signed)return;if(!G.reconciled)boot();else if(M.dirty)schedule()});
 
+/* GD-QUIET-RECONNECT: reuse the saved token for its 1-hour life; otherwise reconnect silently on the first tap */
+function storedTok(){try{var o=JSON.parse(localStorage.getItem('sarthi-gd-tok')||'null');if(o&&o.t&&o.e>Date.now()){G.tok=o.t;G.exp=o.e;return o.t}}catch(e){}return null}
+document.addEventListener('pointerup',function(){
+ if(!G.quiet||G.busy||!M.signed)return;G.quiet=false;
+ if(!navigator.onLine){G.st='offline';ui();chip();return}
+ G.busy=true;ui();
+ reqToken('none',M.email).then(userEmail).then(function(e){if(e!==M.email){G.tok=null;G.exp=0;throw new Error('wrongacct')}return afterAuth()})
+  .catch(function(){G.st='reauth'}).then(function(){G.busy=false;ui();chip()})},true);
 if(!S.p)render();
 setTimeout(boot,300);
 })();
@@ -2056,4 +2064,97 @@ document.addEventListener('fullscreenchange',function(){if(document.fullscreenEl
 if(get()!=='auto')apply(get(),false);
 })();
 </script>
+<script>
+/* ===== PLUS-MENU: options sit below the list, hidden behind one "+" button (Bhajan + Quiz). Saraswati photo removed from the bhajan player. ===== */
+(function(){
+var PM={bh:false,qz:false,v:''};
+var st=document.createElement('style');
+st.textContent='.bhart .bhvin:only-child{margin-left:0!important}'
++'.pmw{margin:14px 0 8px;text-align:center}'
++'.pmb{width:56px;height:56px;border-radius:50%;padding:0;font-size:32px;line-height:1;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .2s}'
++'.pmw.on .pmb{transform:rotate(45deg)}'
++'.pmp{display:flex;flex-direction:column;gap:8px;margin-top:12px;text-align:left}'
++'.pmp button{width:100%;text-align:left;padding:13px 14px}'
++'.bqw .pmb{background:#4fd8e8;color:#0b0d22}'
++'.bqw .pmp button{background:rgba(255,255,255,.1);color:#fff;border:1.5px solid rgba(255,255,255,.22)}';
+document.head.appendChild(st);
+
+function plus(key,opts){
+ var on=PM[key];
+ return '<div class="pmw'+(on?' on':'')+'"><button class="pmb" data-pm="'+key+'" aria-expanded="'+on+'" aria-label="'+(on?'Close menu':'Add or import')+'" title="Add or import">+</button>'
+  +(on?'<div class="pmp">'+opts.map(function(o){return '<button '+(o.cls?'class="'+o.cls+'" ':'')+o.attrs+' data-pmo="1">'+o.label+'</button>'}).join('')+'</div>':'')+'</div>'}
+
+/* ---- Bhajan: no cover photo, options moved below the playlist ---- */
+var _bv=bhView;
+bhView=function(){
+ var h=_bv.apply(this,arguments);
+ h=h.replace(/<div class="bhcov">[\s\S]*?<\/div>/,'');
+ var aS='<div class="row"><button data-mp="add">+ Add music from your device (songs or a zip)</button></div>',i=h.indexOf(aS);
+ if(i<0)return h;
+ h=h.slice(0,i)+h.slice(i+aS.length);
+ var dr=/<div class="card" style="margin-bottom:12px"><b>Google Drive<\/b>[\s\S]*?data-drv2="bhajan"[^>]*>[^<]*<\/button><\/div><\/div>/,hasD=dr.test(h);
+ if(hasD)h=h.replace(dr,'');
+ h=h.replace('Tap "Add music from your device" and pick your bhajans.','Tap the + button below and pick your bhajans.');
+ var opts=[{label:'+ Add music from your device',attrs:'data-mp="add"'}];
+ if(hasD)opts.push({label:'\u2601 Import bhajans from Drive',attrs:'data-drv2="bhajan"'});
+ var blk=plus('bh',opts),bkS='<button class="ghost bkd" data-act="back">Back to Dashboard</button></div>',j=h.lastIndexOf(bkS);
+ /* + goes inside the dark playlist card (under the songs); the Back button moves out of it so it is readable */
+ return j<0?h+blk:h.slice(0,j)+blk+'</div><button class="ghost bkd" data-act="back">Back to Dashboard</button>'+h.slice(j+bkS.length)};
+
+/* ---- Quiz (Tests tab): Drive import, Upload quiz, Custom quiz -> below the subjects, behind "+" ---- */
+var _tq=tsTests;
+tsTests=function(){
+ var T=S.ts,h=_tq.apply(this,arguments);
+ var tb=TOPBAR(),i=h.indexOf(tb);
+ if(i>=0)h=h.slice(0,i)+h.slice(i+tb.length);
+ var dr=/<div class="card" style="margin-bottom:10px"><b>Google Drive folder<\/b>[\s\S]*?data-drv2="quiz"[^>]*>[^<]*<\/button><\/div><\/div>/,hasD=dr.test(h);
+ if(hasD)h=h.replace(dr,'');
+ var opts=[];
+ if(hasD)opts.push({label:'\u2601 Import quizzes from Drive',attrs:'data-drv2="quiz"'});
+ opts.push({label:'\u21E7 Upload quiz',attrs:'data-act="tsup"'},{label:'Custom quiz',attrs:'data-act="tscq"',cls:'ghost'});
+ return h+plus('qz',opts)+(T.upTop?UPFORM():'')};
+
+/* ---- clicks ---- */
+document.addEventListener('click',function(ev){
+ var t=ev.target.closest&&ev.target.closest('[data-pm],[data-pmo]');if(!t)return;
+ if(t.dataset.pm){var k=t.dataset.pm;PM[k]=!PM[k];try{render()}catch(e){}return}
+ PM.bh=false;PM.qz=false;
+ var w=t.closest('.pmw');
+ if(w){w.classList.remove('on');var p=w.querySelector('.pmp');if(p)p.style.display='none';var b=w.querySelector('.pmb');if(b)b.setAttribute('aria-expanded','false')}
+},true);
+
+/* close both menus when the screen changes */
+var _r=render;
+render=function(){
+ var v=(window.S&&S.view)||'';if(v!==PM.v){PM.bh=false;PM.qz=false;PM.v=v}
+ return _r.apply(this,arguments)};
+})();
+</script>
+
+<script>
+/* ===== TEST-LANDSCAPE: while taking a test in landscape, the action buttons sit in a slim right-hand column; the question gets the rest of the screen ===== */
+(function(){
+var c=document.createElement('style');
+c.textContent='@media (orientation:landscape) and (max-height:640px){'
++'html[data-v="tsrun"] #app{max-width:none;padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(150px + env(safe-area-inset-right,0px));padding-bottom:8px}'
++'html[data-v="tsrun"] #app>div[style*="height:100px"]{height:6px!important}'
++'html[data-v="tsrun"] .tbbar{left:auto;right:0;top:0;bottom:calc(46px + env(safe-area-inset-bottom,0px));width:calc(142px + env(safe-area-inset-right,0px));box-sizing:border-box;flex-direction:column;justify-content:center;gap:6px;padding:6px calc(8px + env(safe-area-inset-right,0px)) 4px 8px;border-top:0;border-left:1px solid var(--line)}'
++'html[data-v="tsrun"] .tbb{flex:none;width:100%;padding:7px 4px;font-size:12px;line-height:1.2;border-radius:8px}'
++'html[data-v="tsrun"] .tbnav{left:auto;right:0;bottom:env(safe-area-inset-bottom,0px);width:calc(142px + env(safe-area-inset-right,0px));height:46px;box-sizing:border-box;padding:0 calc(8px + env(safe-area-inset-right,0px)) 0 8px;justify-content:space-between;gap:6px;background:var(--bg);border-left:1px solid var(--line)}'
++'html[data-v="tsrun"] .tbnav button{width:38px;height:32px;font-size:19px;border-radius:8px}'
++'html[data-v="tsrun"] .tbhead{padding:3px 2px;gap:8px}'
++'html[data-v="tsrun"] .tbp{padding:3px 10px;font-size:13px}'
++'html[data-v="tsrun"] .tbn{font-size:13px}'
++'html[data-v="tsrun"] .tbclk{padding:3px 8px;font-size:13px}'
++'html[data-v="tsrun"] .tbsec{padding:2px 2px;font-size:12px}'
++'html[data-v="tsrun"] .tbsubt{padding:3px 10px;font-size:12px}'
++'html[data-v="tsrun"] .tbqh{padding:4px 2px;gap:8px}'
++'html[data-v="tsrun"] .tbqn{font-size:15px}'
++'html[data-v="tsrun"] .tbq{padding:7px 2px;font-size:16px;line-height:1.45}'
++'html[data-v="tsrun"] .tbo{padding:8px 4px;font-size:15px;gap:12px}'
++'}';
+document.head.appendChild(c);
+})();
+</script>
+
 </body></html>
