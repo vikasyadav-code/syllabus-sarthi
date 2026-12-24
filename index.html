@@ -269,7 +269,7 @@ b.addEventListener('click',function(){
  if(isFs()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
  if(rq){var p=rq.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){tip('Full screen is blocked here. Browser menu &rarr; <b>Add to Home screen</b> / <b>Install app</b>, then open from the icon.')});
   try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}}
- else tip('iPhone par: <b>Share</b> button &rarr; <b>Add to Home Screen</b>. Phir icon se kholo, address bar nahi dikhega.');
+ else tip('On iPhone: tap <b>Share</b> &rarr; <b>Add to Home Screen</b>. Then open from the icon to hide the address bar.');
 });
 document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);sync();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(function(){});
@@ -626,7 +626,8 @@ function tsCatBody(ts,ck){
 function tsCats(){var T=S.ts,L=subjList(),ch=0;
  if(!T.cats){T.cats=[{k:'__full',n:'Full Practice Set'},{k:'__ca',n:'Current Affairs'}];ch=1}
  T.hid=T.hid||{};var kn={};T.cats.forEach(function(x){kn[x.k]=1});
- L.o.forEach(function(x){if(!kn[x]&&!T.hid[x]){T.cats.push({k:x,n:x});kn[x]=1;ch=1}});
+ /* syllabus subjects are no longer copied into Quiz; drop old empty copies */
+ if(!S.hydrating){var nc=T.cats.filter(function(x){return !(L.g[x.k]&&x.n===x.k&&!T.tests.some(function(t){return t.cat===x.k}))});if(nc.length!==T.cats.length){T.cats=nc;kn={};nc.forEach(function(x){kn[x.k]=1});ch=1}}
  if(ch)save();
  return{c:T.cats,kn:kn}}
 function tsTests(){
@@ -1197,7 +1198,7 @@ function sylText(){var order=[],g={},o=[],c=function(v){return String(v).replace
 var _sv2=SETV;SETV=function(){var h=_sv2(),k='<div class="card dz">',
  c='<div class="card" style="margin-bottom:12px"><div class="st-h">'+I('book')+'Syllabus Export / Import</div>'+srow('book','Export Syllabus','Topics as text ('+S.t.length+' topics, without progress)','Export','sylx')+(S.sx?'<textarea readonly style="min-height:120px;margin-top:6px">'+esc(S.sx)+'</textarea><div class="row" style="margin-top:6px"><button class="ghost sm" data-act="sylc">Share / Copy</button></div>':'')+srow('book','Export Syllabus as PDF','Readable PDF that can be imported back','PDF','sylpdf')+srow('cloud','Backup Data as PDF','Full backup with progress inside the PDF','PDF','bpdf')+srow('cloud','Import Syllabus','From a .txt or PDF file, or pasted text',null,'sylm')+(S.sym?'<label>Choose a .txt or PDF file</label><input id="sylf" type="file"><div class="row" style="margin-top:8px"><button class="ghost sm" data-act="sylp">Paste text instead</button></div>':'')+(S.symsg?'<div class="msg">'+esc(S.symsg)+'</div>':'')+'<div class="note" style="margin-top:6px">Imported topics are added to your current syllabus. To move your progress too, use Backup.</div></div>';
  return h.indexOf(k)>-1?h.replace(k,function(){return c+k}):h};
-var _iv=impView;impView=function(){var h=_iv();if(S.imp.mode==='txt'){var k='<div class="row"><button data-act="extract"';h=h.replace(k,function(){return '<label>or load a .txt or PDF file</label><input id="sylf" type="file"><div class="note" style="margin-top:8px"><b>Step 1:</b> Text paste karke <b>Extract topics</b> dabao. <b>Step 2:</b> Neeche topics ki list aayegi, use check karke <b>Syllabus में जोड़ो</b> dabao.</div>'+k})}
+var _iv=impView;impView=function(){var h=_iv();if(S.imp.mode==='txt'){var k='<div class="row"><button data-act="extract"';h=h.replace(k,function(){return '<label>or load a .txt or PDF file</label><input id="sylf" type="file"><div class="note" style="margin-top:8px"><b>Step 1:</b> Paste your text and tap <b>Extract topics</b>. <b>Step 2:</b> Check the topic list shown below, then tap <b>Syllabus में जोड़ो</b>.</div>'+k})}
  h=h.replace(/<h2>Topics जाँच लो \((\d+)\)<\/h2>/,function(m){return m.replace('<h2>','<h2 id="rowsH">')+'<button data-act="commit" style="width:100%;margin-bottom:8px">Syllabus में जोड़ो</button>'});return h};
 var _ex=extract;extract=async function(){await _ex();setTimeout(function(){var e=document.getElementById('rowsH')||document.querySelector('.msg');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
 app.addEventListener('change',function(e){var f=e.target.id==='sylf'&&e.target.files&&e.target.files[0];if(!f)return;
@@ -1669,7 +1670,7 @@ setTimeout(boot,300);
 /* ===== DRIVE-FOLDER-IMPORT: quiz files from a public Google Drive folder -> Test Series ===== */
 (function(){
 var DKEY='AIzaSyCWpu64B6iJO_HZ3KGJTl03_fAz0_6nSbM';
-var DFOLDER='1D0iW8cNNNLOymmc6HRgL3eG4qTTpHT_0';
+var DFOLDER='1Fs-2HHCIsY8TRospM_tq1c5WM5EbMrg9';
 var DK='sarthi-drive-imported-v1';
 var DI={busy:false,msg:''};
 var seen={};try{seen=JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){}
@@ -1701,15 +1702,15 @@ function setMsg(m){DI.msg=m;var d=document.getElementById('driveMsg');if(d)d.tex
 async function run(force){
  if(DI.busy||!signedIn())return;DI.busy=true;refreshBtn();
  try{
-  setMsg('Drive folder check ho raha hai...');
+  setMsg('Checking the Drive folder...');
   var all=await walk(DFOLDER,0),q=all.filter(isQuiz);
-  if(!all.length){setMsg('Folder khali hai ya public nahi hai. Folder ko "Anyone with the link: Viewer" par share karo.');return}
-  if(!q.length){setMsg('Folder me '+all.length+' file mili, par koi .html ya .zip quiz file nahi.');return}
+  if(!all.length){setMsg('The folder is empty or not public. Share it as "Anyone with the link: Viewer".');return}
+  if(!q.length){setMsg('Folder me '+all.length+' files found, but no .html or .zip quiz file.');return}
   var fresh=q.filter(function(f){var k=f.id,sig=f.md5Checksum||f.modifiedTime||'';return force||seen[k]!==sig});
-  if(!fresh.length){setMsg('Koi nayi quiz file nahi. ('+q.length+' pehle se import hain)');return}
+  if(!fresh.length){setMsg('No new quiz files. ('+q.length+' already imported)');return}
   var ok=0,fail=[];
   for(var i=0;i<fresh.length;i++){
-   var f=fresh[i];setMsg('Import ho raha hai '+(i+1)+'/'+fresh.length+': '+f.name);
+   var f=fresh[i];setMsg('Importing '+(i+1)+'/'+fresh.length+': '+f.name);
    try{
     var blob=await download(f);
     var file=new File([blob],f.name,{type:blob.type||(/zip$/i.test(f.name)?'application/zip':'text/html')});
@@ -1724,12 +1725,12 @@ async function run(force){
   try{render()}catch(x){}
  }catch(x){
   var m=String(x&&x.message||x);
-  setMsg(/Failed to fetch|NetworkError/i.test(m)?'Internet nahi hai ya Drive tak nahi pahunch paaya.':'Drive error: '+m);
+  setMsg(/Failed to fetch|NetworkError/i.test(m)?'No internet, or Drive could not be reached.':'Drive error: '+m);
  }finally{DI.busy=false;refreshBtn()}
 }
 function refreshBtn(){var b=document.getElementById('driveSyncBtn');if(b){b.disabled=DI.busy;b.textContent=DI.busy?'Importing...':'\u2601 Import from Drive folder'}}
 function box(){
- return '<div class="card" style="margin-bottom:10px"><b>Google Drive folder</b><div class="note" style="margin-top:4px">Folder me jo bhi quiz .html ya .zip file daalo, yahan ek tap me import ho jayegi. Pehle import ho chuki file dobara nahi judegi.</div><div class="row" style="margin-top:8px"><button id="driveSyncBtn" data-drv="sync" style="flex:1">\u2601 Import from Drive folder</button><button class="ghost" data-drv="force" style="flex:1">Re-import all</button></div><div id="driveMsg" class="note" style="margin-top:6px">'+e2(DI.msg)+'</div></div>'}
+ return '<div class="card" style="margin-bottom:10px"><b>Google Drive folder</b><div class="note" style="margin-top:4px">Put quiz .html or .zip files in the folder and import them here in one tap. Files already imported are not added again.</div><div class="row" style="margin-top:8px"><button id="driveSyncBtn" data-drv="sync" style="flex:1">\u2601 Import from Drive folder</button><button class="ghost" data-drv="force" style="flex:1">Re-import all</button></div><div id="driveMsg" class="note" style="margin-top:6px">'+e2(DI.msg)+'</div></div>'}
 /* put the box on top of the Tests tab, above the Upload/Custom buttons */
 var _t=window.tsTests;
 function signedIn(){try{var m=JSON.parse(localStorage.getItem('sarthi-gd-v1')||'{}');return !!(m&&m.signed&&m.email)}catch(e){return false}}
@@ -1885,7 +1886,7 @@ render0=function(){
  var msg=(window.__gdMsg&&window.__gdMsg())||'';
  a.innerHTML='<div class="center" style="padding-top:28px"><img src="'+HN1+'" alt="" style="height:190px;width:auto;max-width:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))"><h1>Syllabus Sarthi</h1></div>'
   +'<div class="card" style="margin-top:18px"><button data-gd="login" id="gateLogin" style="width:100%;padding:14px;font-size:16px">Sign in with Google</button>'
-  +'<div class="note" style="margin:8px 0 14px;text-align:center">Pehle use kiya hai? Sign in karke apna data wapas pao.</div>'
+  +'<div class="note" style="margin:8px 0 14px;text-align:center">Used this before? Sign in to get your data back.</div>'
   +'<button class="ghost" data-gate="guest" style="width:100%;padding:14px;font-size:16px">Guest ki tarah aage badho</button>'
   +'<div class="note" style="margin-top:8px;text-align:center">Guest me data sirf is phone me rahega.</div>'
   +'<div id="gateMsg" class="msg" style="margin-top:10px;'+(msg?'':'display:none')+'">'+msg+'</div></div>'};
@@ -2519,6 +2520,7 @@ function finish(auto){
  var c=cfg(),ev=evaluate(r.words,typed);
  var xs=(text.match(/ {2,}/g)||[]).length+(/^\s/.test(text)?1:0);
  TY.res={ex:TY.ex,vk:TY.vk,cfg:c,ev:ev,dur:r.dur,taken:taken,bs:r.bs,xs:xs,pass:r.title,date:dispDate(todayS()),timeBased:TY.timeBased,auto:!!auto};
+ try{window.plusTyping&&window.plusTyping(ev.ops)}catch(x){}
  var o=compute(TY.res);
  P.hist.unshift({ex:TY.ex,vk:TY.vk,title:c.title,pass:r.title,date:dispDate(todayS()),net:nf(o.net),acc:Math.round(o.acc*100)/100,marks:o.score==null?null:Math.round(o.score*100)/100,ok:o.ok,t:Date.now()});P.hist=P.hist.slice(0,200);sv();
  TY.step='result';TY.force=1;window.scrollTo(0,0);render();
@@ -2650,5 +2652,124 @@ css.textContent="html[data-v=\"typing\"] #app{max-width:1000px}\n.ty-wrap{paddin
 document.head.appendChild(css);
 })();
 
+</script>
+<script>
+/* Typing: landscape + helpers. Other sections: auto-rotate */
+(function(){
+var d=document,h=d.documentElement,o=screen.orientation,mine=false,was=null;
+function typing(){return h.getAttribute('data-v')==='typing'}
+function lock(m){try{var p=o&&o.lock&&o.lock(m);if(p&&p.catch)p.catch(function(){})}catch(x){}}
+var tip=d.createElement('div');tip.id='rotTip';
+tip.innerHTML='<div>&#128260;<br><b>Rotate your phone to landscape</b><br>Keep auto-rotate on</div><button>Back</button>';
+tip.querySelector('button').onclick=function(){var b=d.createElement('button');b.setAttribute('data-act','nav');b.setAttribute('data-id','main');d.getElementById('app').appendChild(b);b.click()};
+function portrait(){return o&&o.type?o.type.indexOf('portrait')===0:Math.abs(window.orientation||0)!==90&&innerHeight>innerWidth}
+function show(){tip.style.display=typing()&&matchMedia('(pointer:coarse)').matches&&portrait()?'flex':'none'}
+function apply(){
+ var t=typing();
+ if(t!==was){was=t;
+  if(t)lock('landscape');
+  else{lock('any');if(mine&&d.fullscreenElement){mine=false;d.exitFullscreen().catch(function(){})}}}
+ show()}
+d.addEventListener('click',function(e){
+ var n=e.target.closest&&e.target.closest('[data-id="typing"],[data-ty]');
+ if(!n||!matchMedia('(pointer:coarse)').matches)return;
+ if(d.fullscreenElement){lock('landscape');return}
+ if(h.requestFullscreen)h.requestFullscreen().then(function(){mine=true;lock('landscape')}).catch(function(){})},true);
+d.addEventListener('input',function(e){
+ var ta=e.target;if(ta.id!=='tyIn'||!d.getElementById('pw0'))return;
+ var v=ta.value,w=v.split(/\s+/).filter(Boolean).length,i=/\s$/.test(v)?w:Math.max(0,w-1),el=d.getElementById('pw'+i),box=d.getElementById('tyPass'),old=box.querySelector('[data-cur]');
+ if(old)old.removeAttribute('data-cur');
+ if(el){el.setAttribute('data-cur','1');box.scrollTop+=el.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/3}
+ if(!ta._t0)ta._t0=Date.now();
+ var s=(Date.now()-ta._t0)/1000,st=d.querySelector('#tyRun .ty-st');
+ if(st&&s>5){if(!st.dataset.t)st.dataset.t=st.textContent;st.textContent=st.dataset.t+' | '+Math.round(v.length/5/(s/60))+' WPM'}});
+var css=d.createElement('style');
+css.textContent='#rotTip{position:fixed;inset:0;z-index:99998;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;text-align:center;background:#2b3f86;color:#fff;font-size:18px;line-height:1.8}#rotTip button{padding:8px 24px}'
++'.ty-pass [data-cur]{text-decoration:underline 3px #0a7cff}'
++'@media (orientation:landscape) and (max-height:600px){html[data-v="typing"] #app{max-width:none}.ty-run{gap:4px;padding-top:2px}.ty-run .ty-bar{display:none}.ty-run .ty-pass{height:38dvh}.ty-run .ty-in{height:26dvh;min-height:60px;margin-top:6px}}';
+d.head.appendChild(css);d.body.appendChild(tip);
+new MutationObserver(apply).observe(h,{attributes:true,attributeFilter:['data-v']});
+addEventListener('resize',show);addEventListener('orientationchange',show);apply();
+})();
+</script>
+<script>
+(function(){
+var K='sarthi_plus_v1',D={};try{D=JSON.parse(localStorage.getItem(K))||{}}catch(x){}
+D.words=D.words||{};D.keys=D.keys||{};D.log=D.log||{};D.rev=D.rev||{};D.goal=D.goal||4;
+var DAY=864e5,d=document,pop,quiz=null;
+function keep(){try{localStorage.setItem(K,JSON.stringify(D))}catch(x){}}
+function E(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}).replace(/\n/g,'<br>')}
+function dk(t){var x=new Date(t);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()}
+function hm(s){return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'}
+function avg(a){return a.length?Math.round(a.reduce(function(n,v){return n+v},0)/a.length):0}
+function top(o,n){return Object.keys(o).sort(function(a,b){return o[b]-o[a]}).slice(0,n)}
+window.plusTyping=function(ops){ops.forEach(function(p){
+ if(p.t!=='rep'&&p.t!=='del')return;D.words[p.o]=(D.words[p.o]||0)+1;
+ if(p.y)for(var i=0;i<p.o.length;i++)if(p.o[i]!==p.y[i]){D.keys[p.o[i]]=(D.keys[p.o[i]]||0)+1;break}});keep()};
+var last=null;
+function total(){return S.t.reduce(function(n,x){return n+(x.secs||0)},0)+(S.tm?tsec():0)}
+function track(){if(S.hydrating)return;var t=total();if(last!==null&&t>last){var k=dk(Date.now());D.log[k]=(D.log[k]||0)+t-last;keep()}last=t}
+function due(){return S.ts.wr.filter(function(w){if(String(w.q).indexOf('@img:')===0)return false;
+ var r=D.rev[w.k];if(!r||r.cnt!==w.cnt)r=D.rev[w.k]={step:0,cnt:w.cnt,due:(w.last||w.at)+DAY};return r.due<=Date.now()})}
+function hist(){try{return(JSON.parse(localStorage.getItem('sarthi_typing_v1')).hist||[]).slice(0,20).reverse()}catch(x){return[]}}
+function graph(h){if(h.length<2)return'<p>Take at least 2 typing tests to see the graph.</p>';
+ function line(key,max,col){return'<polyline fill="none" stroke="'+col+'" stroke-width="2" points="'+h.map(function(r,i){return(i*300/(h.length-1))+','+(80-Math.max(0,+r[key]||0)/max*75)}).join(' ')+'"/>'}
+ var m=Math.max.apply(null,h.map(function(r){return+r.net||0}))||1;
+ return'<svg viewBox="0 0 300 82" width="100%">'+line('net',m,'#2b3f86')+line('acc',100,'#14804a')+'</svg><p>Blue: speed (max '+m+'), green: accuracy. Latest '+h[h.length-1].net+', '+h[h.length-1].acc+'%</p>'}
+function plan(){var left=S.t.filter(function(x){return x.st!=='done'}),ex=S.p&&S.p.date,days=ex?Math.ceil((new Date(ex)-Date.now())/DAY):0;
+ return{left:left,days:days,n:days>0?Math.ceil(left.length/days):0}}
+function slow(){var m={};S.ts.att.forEach(function(a){var t=tsTest(a.tid);if(!t)return;t.qs.forEach(function(q){var v=a.qt&&a.qt[q.id];if(v){var k=q.s||t.name;(m[k]=m[k]||[]).push(v)}})});
+ Object.keys(m).forEach(function(k){m[k]=avg(m[k])});return top(m,5).map(function(k){return E(k)+': '+m[k]+' sec/question'})}
+function mixed(){var acc={},pool=[],wr={};S.ts.wr.forEach(function(w){wr[w.k]=w.cnt});
+ S.ts.att.forEach(function(a){for(var k in a.subj){var v=acc[k]=acc[k]||[0,0];v[0]+=a.subj[k][0];v[1]+=a.subj[k][1]}});
+ var seen={};S.ts.tests.forEach(function(t){if(t.cat==='__weak')return;t.qs.forEach(function(q){
+  if(String(q.q).indexOf('@img:')===0||seen[q.q])return;var v=acc[q.s],w=wr[t.id+':'+q.id]||0,sc=w+(v&&v[1]?1-v[0]/v[1]:0);
+  if(sc>0){seen[q.q]=1;pool.push({sc:sc,q:q})}})});
+ if(!pool.length)return alert('Attempt a few quizzes first to find your weak topics.');
+ pool.sort(function(a,b){return b.sc-a.sc});
+ var pick=pool.slice(0,25).map(function(p){return p.q}),nt=tsMake('Weak topics mix '+new Date().toLocaleDateString('en-IN'),pick.map(function(q){return Object.assign({},q,{im:''})}),'__full');
+ nt.qs.forEach(function(q,i){q.im=pick[i].im||''});S.ts.tests.push(nt);
+ save();pop.style.display='none';S.view='ts';S.ts.tab='tests';S.tscat='__full';render()}
+function card(t,b){return'<section><h3>'+t+'</h3>'+b+'</section>'}
+function btn(a,t){return'<button data-p="'+a+'">'+t+'</button>'}
+function draw(){var head='<header><b>Study Plus</b>'+btn('close','Close')+'</header>',h='';
+ if(quiz){var w=quiz.list[quiz.i];
+  if(!w)h=card('Revision complete',btn('back','Back'));
+  else h=card('Question '+(quiz.i+1)+'/'+quiz.list.length,'<p>'+E(w.q)+'</p>'+w.o.map(function(o,i){var c=quiz.pick===null?'':i===w.a?'ok':i===quiz.pick?'bad':'';return'<button class="op '+c+'" data-p="ans" data-i="'+i+'">'+E(o)+'</button>'}).join('')+(quiz.pick===null?'':'<p>'+E(w.e)+'</p>'+btn('next','Next'))+btn('back','Back'));
+ }else{
+  var now=Date.now(),week=now-7*DAY,td=D.log[dk(now)]||0,pc=Math.min(100,Math.round(td/(D.goal*36)) ),p=plan(),wk=0,i;
+  for(i=0;i<7;i++)wk+=D.log[dk(now-i*DAY)]||0;
+  var done=S.t.filter(function(x){return x.doneOn&&new Date(x.doneOn)>week}).length,
+   qa=S.ts.att.filter(function(a){return a.at>week}),th=hist().filter(function(r){return r.t>week}),ws=top(D.words,12),ks=top(D.keys,8),sl=slow();
+  h=card('Today’s goal','<progress max="100" value="'+pc+'"></progress><p>'+hm(td)+' / <input id="pGoal" type="number" min="1" max="16" value="'+D.goal+'"> hours ('+pc+'%)</p>')
+  +card('Exam plan',p.n?'<p>'+p.days+' days, '+p.left.length+' topics left. '+p.n+' topics a day.</p>'+btn('plan','Add today’s topics'):'<p>Set a future exam date in Profile and add your syllabus.</p>')
+  +card('Quiz revision','<p>'+due().length+' wrong questions due today (1, 3, 7 days).</p>'+btn('rev','Start revision')+btn('mix','Mixed test of weak topics'))
+  +card('Slow topics',sl.length?'<p>'+sl.join('<br>')+'</p>':'<p>No data yet.</p>')
+  +card('Typing mistakes',ws.length?'<p>Words: '+E(ws.join(', '))+'<br>Keys: '+E(ks.join(' '))+'</p><p>Practise them here:</p><textarea id="pType" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="pLeft"></p>':'<p>Take a typing test and your wrong words will appear here.</p>')
+  +card('Typing progress',graph(hist()))
+  +card('Last 7 days','<p>Study: '+hm(wk)+'<br>Topics completed: '+done+'<br>Quiz: '+qa.length+' test, avg '+avg(qa.map(function(a){return a.pct}))+'%<br>Typing: '+th.length+' test, avg speed '+avg(th.map(function(r){return+r.net}))+'</p>')}
+ pop.innerHTML=head+h;keep()}
+pop=d.createElement('div');pop.id='plus';
+var _dr=DR;DR=function(){var h=_dr.apply(this,arguments),b='<button data-plus="1">\uD83D\uDCCA<span>Study Plus</span></button>',i=h.indexOf('data-id="typing"');i=i<0?-1:h.lastIndexOf('<button',i);return i<0?h:h.slice(0,i)+b+h.slice(i)};
+d.addEventListener('click',function(e){if(!e.target.closest('[data-plus]'))return;var m=d.querySelector('[data-act="menu"]');S.menu=false;render();track();quiz=null;pop.style.display='block';draw()});
+pop.onclick=function(e){var b=e.target.closest('[data-p]');if(!b)return;var a=b.dataset.p,w=quiz&&quiz.list[quiz.i];
+ if(a==='close'){pop.style.display='none';return}
+ if(a==='mix')return mixed();
+ if(a==='rev'){var l=due();if(l.length)quiz={list:l,i:0,pick:null}}
+ if(a==='back')quiz=null;
+ if(a==='next'){quiz.i++;quiz.pick=null}
+ if(a==='ans'&&quiz.pick===null){quiz.pick=+b.dataset.i;var r=D.rev[w.k];
+  if(quiz.pick===w.a){r.step++;r.due=r.step>2?9e15:Date.now()+[1,3,7][r.step]*DAY}else{r.step=0;r.due=Date.now()+DAY}}
+ if(a==='plan'){var p=plan(),t=today(),have=p.left.filter(function(x){return x.tg===t}).length;
+  p.left.filter(function(x){return x.tg!==t}).slice(0,Math.max(0,p.n-have)).forEach(function(x){x.tg=t});save();render();b.textContent='Added';return}
+ draw()};
+pop.addEventListener('change',function(e){if(e.target.id==='pGoal'){D.goal=Math.min(16,Math.max(1,+e.target.value||4));draw()}});
+pop.addEventListener('input',function(e){if(e.target.id!=='pType')return;var got=e.target.value.split(/\s+/),left=top(D.words,12).filter(function(w){return got.indexOf(w)<0});
+ d.getElementById('pLeft').textContent=left.length?left.length+' words left':'All typed correctly!'});
+var css=d.createElement('style');
+css.textContent='#plus{display:none;position:fixed;inset:0;z-index:9500;overflow:auto;background:#f3f5fb;color:#1c1d3a;padding:env(safe-area-inset-top,0px) 12px 30px}#plus header{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:18px}#plus section{background:#fff;border-radius:12px;padding:12px;margin:0 auto 10px;max-width:640px}#plus h3{margin:0 0 8px;font-size:15px}#plus button{margin:4px 6px 0 0}#plus .op{display:block;width:100%;text-align:left;background:#eef0f8;color:#1c1d3a}#plus .ok{background:#c9f0da}#plus .bad{background:#fbd0d0}#plus progress{width:100%}#plus textarea{width:100%;min-height:70px}#plus #pGoal{width:60px;display:inline-block}';
+d.head.appendChild(css);d.body.appendChild(pop);
+track();setInterval(track,15000);
+})();
 </script>
 </body></html>
