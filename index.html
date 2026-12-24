@@ -1429,7 +1429,7 @@ document.addEventListener('click',function(e){
  else if(act==='tswrm'){m='Remove this question from your Reattempt list?';pre=function(){T.cf='w'+id}}
  else if(act==='tsgd'){m='Delete the whole set with all its tests?\n\nThis cannot be undone.';pre=function(){T.cf='g'+id}}
  else if(act==='tscdel'){m='Delete this quiz subject?\n\nIts quizzes move to Other tests. Your syllabus is not affected.';pre=function(){T.cf='cd'+id}}
- else if(act==='tsfresh'){m='Start fresh?\n\nYour current progress in this test will be lost.';pre=function(){T.cf='fr'}}
+ else if(act==='tsfresh'){m='Start fresh?\n\nYour current progress in this test will be lost.';pre=function(){T.cf='fr'+id}}
  else if(act==='tsdisc'){m='Discard this ongoing attempt?\n\nYour progress will be lost.';pre=function(){T.cf='d'}}
  else if(act==='tsbm'&&/^\s*Remove/.test(b.textContent)){m='Remove this saved question?'}
  else if(act==='wipe'){m='Delete ALL topics from your syllabus?\n\nThis cannot be undone.';pre=function(){S.confirm=true}}
@@ -2786,7 +2786,7 @@ tsTests=function(){
  if(cur){
   T.tsadd=null;
   var body=tsCatBody(list(cur.k),cur.k).replace(/<div style="margin-top:6px"><button class="ghost sm plus" data-act="tsaddt"[\s\S]*?<\/button><\/div>/,'');
-  return'<div class="row" style="margin-bottom:8px"><button class="ghost sm" data-g="">&larr; Subjects</button><b>'+esc(cur.n)+'</b></div>'
+  return'<div class="row" style="margin-bottom:8px"><button class="ghost sm" data-g="" style="flex:none;width:auto">&larr; Subjects</button><b>'+esc(cur.n)+'</b></div>'
   +body+'<div style="text-align:center;margin-top:16px"><button class="tgp" data-add="1" aria-label="Add quiz" aria-expanded="'+!!S.addq+'">'+(S.addq?'&minus;':'+')+'</button></div>'
   +(S.addq?'<div class="card" style="margin-top:10px"><label style="margin-top:0" for="tsf">Upload quiz from phone (.html or .zip)</label><input id="tsf" type="file" multiple><div class="row"><button class="ghost" data-drv2="quiz">☁ Upload from Drive</button></div><div class="note" style="margin-top:4px">Drive upload needs Google sign-in.</div>'+(T.msg?'<div class="msg">'+esc(T.msg)+'</div>':'')+'</div>':'')}
  var h='<div class="tg">'+cats.map(function(c){var l=list(c.k),done=l.filter(function(t){return T.att.some(function(a){return a.tid===t.id})}).length;
