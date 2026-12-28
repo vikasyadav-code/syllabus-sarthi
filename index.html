@@ -2775,7 +2775,11 @@ track();setInterval(track,15000);
 <script>
 /* Test Series: subject grid; topics shown directly */
 (function(){
-tsGroups=function(ts,card){return ts.map(card).join('')};
+tsGroups=function(ts,card){return ts.map(function(t,i){return'<div class="tq" style="--c:hsl('+(235+i*47)%360+' 55% 48%)"><button class="tqe" data-ren="'+esc(t.id)+'" aria-label="Edit heading">&#9998;</button>'+card(t)+'</div>'}).join('')};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ren]');if(!b)return;var t=tsTest(b.getAttribute('data-ren'));if(!t)return;var n=prompt('Edit quiz heading',t.name);if(n&&n.trim()){t.name=n.trim().slice(0,120);save();render()}});
+var tq=document.createElement('style');
+tq.textContent='.tq{position:relative;margin-bottom:12px}.tq>.card{margin:0;border-radius:16px;border-left:5px solid var(--c);box-shadow:0 4px 14px rgba(30,30,80,.08);padding-right:16px}.tq>.card>:first-child{padding-right:44px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}.tq button.tqe{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;margin:0;border-radius:50%;border:0;background:#eef0fa;color:#2b2a70;font-size:16px;z-index:1}.tq .card button{border-radius:12px}';
+document.head.appendChild(tq);
 var IC={full:'📝',math:'➗',computer:'💻',hindi:'📕',reason:'🧩',current:'🌐',english:'📘',history:'🏛️',other:'📁'};
 function icon(n){n=n.toLowerCase();for(var k in IC)if(n.indexOf(k)>-1)return IC[k];return'📚'}
 tsTests=function(){
